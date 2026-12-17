@@ -10,6 +10,7 @@ static inline unsigned nvk_cuda_device_sm(uint32_t vendor, uint32_t device)
     if (vendor != 0x10de)
         return 0;
     switch (device) {
+    case 0x1f12: return 75; /* GeForce RTX 2060 Max-Q (TU106M) */
     case 0x2206: return 86; /* GeForce RTX 3080 10 GB (GA102) */
     case 0x2803:
     case 0x2805: return 89; /* GeForce RTX 4060 Ti (AD106) */
@@ -21,14 +22,16 @@ static inline unsigned nvk_cuda_device_sm(uint32_t vendor, uint32_t device)
     }
 }
 
-/* CUDA SM 8.6, 8.9 and 12.0 allow at most 99 KiB per block after opt-in.
+/* CUDA SM 7.5 allows at most 64 KiB per block after opt-in; SM 8.6, 8.9
+ * and 12.0 allow at most 99 KiB.
  * The active NVK implementation can expose a lower workgroup limit. */
 static inline uint32_t nvk_cuda_device_optin_shared_limit(
     unsigned sm, uint32_t backend_limit)
 {
-    if (sm != 86 && sm != 89 && sm != 120)
+    if (sm != 75 && sm != 86 && sm != 89 && sm != 120)
         return 0;
-    const uint32_t architectural_limit = 99u * 1024u;
+    const uint32_t architectural_limit =
+        sm == 75 ? 64u * 1024u : 99u * 1024u;
     return backend_limit < architectural_limit ? backend_limit : architectural_limit;
 }
 
@@ -43,6 +46,8 @@ static inline unsigned nvk_cuda_chip_sm(const char *name)
     if (!chip)
         return 0;
     chip += 5;
+    if (!strncmp(chip, "TU10", 4) || !strncmp(chip, "TU11", 4))
+        return 75;
     if (!strncmp(chip, "GA10", 4))
         return chip[4] == '0' ? 80 : 86;
     if (!strncmp(chip, "AD10", 4))
